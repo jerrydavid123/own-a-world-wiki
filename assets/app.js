@@ -40,7 +40,7 @@
     return "<pre>" + esc(md) + "</pre>";
   }
 
-  function icons(md) { return md.replace(/\{\{icon:([a-z0-9_-]+)(?:\|([^}]*))?\}\}/g, function (m, n, l) { return "<i class=\"spr i-" + n + "\"" + (l ? " role=\"img\" aria-label=\"" + l + "\"" : " aria-hidden=\"true\"") + "></i>"; }); }
+  function icons(md) { md = md.replace(/\{\{pic:(\d+)\}\}/g, function (m, n) { return "<img class=\"pic\" src=\"assets/items/" + n + ".png\" width=\"32\" height=\"32\" alt=\"\" loading=\"lazy\" decoding=\"async\">"; }); return md.replace(/\{\{icon:([a-z0-9_-]+)(?:\|([^}]*))?\}\}/g, function (m, n, l) { return "<i class=\"spr i-" + n + "\"" + (l ? " role=\"img\" aria-label=\"" + l + "\"" : " aria-hidden=\"true\"") + "></i>"; }); }
 
   function pageHtml(id) {
     if (id === "home") {
@@ -240,7 +240,7 @@
     parts.forEach(function (part, i) {
       var m = part.match(/^##\s+(.+)/);
       var title = m ? m[1].trim() : p.title;
-      var text = part.replace(/<[^>]+>/g, " ").replace(/\{\{icon:[^}]*\}\}/g, " ").replace(/^#+\s+.+\n?/, "").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/\|\s*:?-{2,}:?\s*(?=\|)/g, " ").replace(/[*`|>#_]/g, " ").replace(/\s-{2,}\s/g, " ").replace(/\s+/g, " ").trim();
+      var text = part.replace(/<[^>]+>/g, " ").replace(/\{\{icon:[^}]*\}\}/g, " ").replace(/\{\{pic:\d+\}\}/g, "").replace(/^#+\s+.+\n?/, "").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/\|\s*:?-{2,}:?\s*(?=\|)/g, " ").replace(/[*`|>#_]/g, " ").replace(/\s-{2,}\s/g, " ").replace(/\s+/g, " ").trim();
       index.push({ pid: pid, ptitle: p.title, stitle: title, sid: m ? slug(title) : "", text: text, low: (title + " " + p.title + " " + text).toLowerCase(), lt: title.toLowerCase(), lp: p.title.toLowerCase() });
     });
   });
@@ -248,7 +248,7 @@
   /* search over table rows (items, recipes, prices), so one item can be found by its name */
   var rowIndex = [];
   function plain(t) {
-    return t.replace(/\{\{icon:[^}]*\}\}/g, " ").replace(/<[^>]+>/g, " ").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/[*`_]/g, "").replace(/\s+/g, " ").trim();
+    return t.replace(/\{\{icon:[^}]*\}\}/g, " ").replace(/\{\{pic:\d+\}\}/g, "").replace(/<[^>]+>/g, " ").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/[*`_]/g, "").replace(/\s+/g, " ").trim();
   }
   order.forEach(function (pid) {
     var p = W.pages[pid], lines = p.md.split("\n"), sec = "", sid = "", seenH = {};

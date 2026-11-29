@@ -364,3 +364,4 @@ tr[hidden] { display: none; }
 tr.flash td{animation:rowflash 2.6s ease-out 1}
 @keyframes rowflash{0%,55%{background:color-mix(in srgb,var(--gold) 32%,transparent)}100%{background:transparent}}
 @media (prefers-reduced-motion:reduce){tr.flash td{animation:none;background:color-mix(in srgb,var(--gold) 22%,transparent)}}
+.pic{width:32px;height:32px;object-fit:contain;image-rendering:pixelated;vertical-align:middle;margin:-4px 10px -4px 0;background:color-mix(in srgb,var(--text) 5%,transparent);border-radius:6px}
