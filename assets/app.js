@@ -5,7 +5,7 @@
   var doc = $("doc"), toc = $("toc"), sheet = $("sheet"), rail = $("rail"), scrim = $("scrim"), mast = $("mast");
   var input = $("q"), results = $("results");
   var order = W.order;
-  var pendingAnchor = null, observer = null, current = "home";
+  var pendingAnchor = null, pendingRow = null, observer = null, current = "home";
   var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   function slug(s) { return s.toLowerCase().replace(/['’]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""); }
@@ -97,6 +97,7 @@
   }
 
   function render(id, anchor) {
+    var rowName = pendingRow; pendingRow = null;
     if (id !== "home" && !W.pages[id]) id = "home";
     current = id;
     closeLayers();
@@ -111,6 +112,26 @@
     if (target) { target.scrollIntoView({ block: "start" }); } else { window.scrollTo(0, 0); }
     setupSpy();
     setupFilter();
+    if (rowName) revealRow(rowName, anchor);
+  }
+
+  /* jump to a table row found by search, and flash it */
+  function revealRow(name, sid) {
+    var want = name.toLowerCase(), found = null, el = sid && document.getElementById(sid), secEnd = null;
+    if (el) { var n = el.nextElementSibling; while (n && !/^H[12]$/.test(n.tagName)) n = n.nextElementSibling; secEnd = n; }
+    var all = doc.querySelectorAll("table tbody tr");
+    for (var i = 0; i < all.length; i++) {
+      var r = all[i], c = r.cells[0] && r.cells[0].textContent.trim().toLowerCase();
+      if (c !== want) continue;
+      var inside = el && (el.compareDocumentPosition(r) & 4) && (!secEnd || (secEnd.compareDocumentPosition(r) & 2));
+      if (!found) found = r;
+      if (inside) { found = r; break; }
+    }
+    if (!found) return;
+    found.hidden = false;
+    found.scrollIntoView({ block: "center", behavior: "auto" });
+    found.classList.add("flash");
+    setTimeout(function () { found.classList.remove("flash"); }, 2600);
   }
 
   /* row filter for long tables (Item index) */
@@ -177,7 +198,7 @@
     }
     var page = a.getAttribute("data-page");
     if (page) {
-      pendingAnchor = a.getAttribute("data-anchor");
+      pendingAnchor = a.getAttribute("data-anchor"); pendingRow = a.getAttribute("data-row");
       closeResults();
       if (location.hash.slice(1) === page || (!location.hash && page === "home")) { e.preventDefault(); route(); }
     } else if (a.closest("#nav") || a.closest(".foot") || a.closest(".plist") || a.closest(".brand")) {
@@ -224,6 +245,32 @@
     });
   });
 
+  /* search over table rows (items, recipes, prices), so one item can be found by its name */
+  var rowIndex = [];
+  function plain(t) {
+    return t.replace(/\{\{icon:[^}]*\}\}/g, " ").replace(/<[^>]+>/g, " ").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/[*`_]/g, "").replace(/\s+/g, " ").trim();
+  }
+  order.forEach(function (pid) {
+    var p = W.pages[pid], lines = p.md.split("\n"), sec = "", sid = "", seenH = {};
+    for (var i = 0; i < lines.length; i++) {
+      var l = lines[i], hm = l.match(/^(##+)\s+(.+)/);
+      if (hm) {
+        sec = hm[2].replace(/\s*\(\d[\d,]*\)\s*$/, "").trim();
+        var base = slug(hm[2]) || "section", n = base, k = 2;
+        while (seenH[n]) n = base + "-" + k++;
+        seenH[n] = 1; sid = n;
+        continue;
+      }
+      if (l.charAt(0) !== "|") continue;
+      if (/^\|\s*:?-{2,}/.test(l)) continue;
+      if (lines[i + 1] && /^\|\s*:?-{2,}/.test(lines[i + 1])) continue;
+      var cells = l.replace(/^\||\|\s*$/g, "").split("|").map(plain);
+      if (!cells[0] || cells[0].length > 70) continue;
+      var rest = cells.slice(1).filter(Boolean).join(" · ");
+      rowIndex.push({ row: true, pid: pid, ptitle: p.title, stitle: sec, sid: sid, name: cells[0], text: rest, ln: cells[0].toLowerCase(), low: (cells[0] + " " + rest).toLowerCase() });
+    }
+  });
+
   var sel = -1, hits = [], resultsOpen = false;
   function terms(q) { return q.toLowerCase().split(/\s+/).filter(Boolean); }
   function search(q) {
@@ -236,8 +283,19 @@
       ts.forEach(function (t) { if (s.lt.indexOf(t) > -1) score += 12; if (s.lp.indexOf(t) > -1) score += 5; score += Math.min(6, s.low.split(t).length - 1); });
       out.push({ s: s, score: score });
     });
+    var rows = [], whole = ts.join(" ");
+    rowIndex.forEach(function (r) {
+      if (!ts.every(function (t) { return r.low.indexOf(t) > -1; })) return;
+      var score = 8;
+      if (r.ln === whole) score += 60; else if (r.ln.indexOf(whole) === 0) score += 35; else if (r.ln.indexOf(whole) > -1) score += 25;
+      ts.forEach(function (t) { if (r.ln.indexOf(t) > -1) score += 8; });
+      rows.push({ s: r, score: score });
+    });
+    rows.sort(function (a, b) { return b.score - a.score; });
     out.sort(function (a, b) { return b.score - a.score; });
-    return out.slice(0, 8).map(function (o) { return o.s; });
+    var merged = rows.slice(0, 6).concat(out.slice(0, 3));
+    merged.sort(function (a, b) { return b.score - a.score; });
+    return merged.slice(0, 9).map(function (o) { return o.s; });
   }
   function snippet(s, ts) {
     var low = s.text.toLowerCase(), at = -1;
@@ -247,13 +305,23 @@
     ts.forEach(function (x) { h = h.replace(new RegExp("(" + x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")", "ig"), "<mark>$1</mark>"); });
     return h;
   }
+  function hl(text, ts) {
+    var h = esc(text);
+    ts.forEach(function (x) { h = h.replace(new RegExp("(" + x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")", "ig"), "<mark>$1</mark>"); });
+    return h;
+  }
   function showResults() {
     var q = input.value.trim();
     if (q.length < 2) { closeResults(); return; }
     hits = search(q); sel = hits.length ? 0 : -1;
     var ts = terms(q), h = "";
     hits.forEach(function (s, i) {
-      h += '<a class="res" role="option" id="r' + i + '" aria-selected="' + (i === sel) + '" href="#' + s.pid + '" data-page="' + s.pid + '" data-anchor="' + s.sid + '"><b>' + esc(s.ptitle) + (s.sid ? " › " + esc(s.stitle) : "") + "</b><span>" + snippet(s, ts) + "</span></a>";
+      if (s.row) {
+        var rest = s.text.length > 130 ? s.text.slice(0, 130) + "…" : s.text;
+        h += '<a class="res res-row" role="option" id="r' + i + '" aria-selected="' + (i === sel) + '" href="#' + s.pid + '" data-page="' + s.pid + '" data-anchor="' + esc(s.sid) + '" data-row="' + esc(s.name) + '"><b>' + hl(s.name, ts) + "</b><span>" + esc(s.ptitle) + (s.stitle ? " › " + esc(s.stitle) : "") + (rest ? " · " + hl(rest, ts) : "") + "</span></a>";
+      } else {
+        h += '<a class="res" role="option" id="r' + i + '" aria-selected="' + (i === sel) + '" href="#' + s.pid + '" data-page="' + s.pid + '" data-anchor="' + s.sid + '"><b>' + esc(s.ptitle) + (s.sid ? " › " + esc(s.stitle) : "") + "</b><span>" + snippet(s, ts) + "</span></a>";
+      }
     });
     if (!hits.length) h = '<div class="res-none">No page matches “' + esc(q) + "”. Try fewer words.</div>";
     results.innerHTML = h;
@@ -269,7 +337,7 @@
     if (sel > -1) { var r = $("r" + sel); input.setAttribute("aria-activedescendant", "r" + sel); if (r && r.scrollIntoView) r.scrollIntoView({ block: "nearest" }); }
   }
   function open(s) {
-    pendingAnchor = s.sid || null;
+    pendingAnchor = s.sid || null; pendingRow = s.row ? s.name : null;
     closeResults(); input.blur(); mast.classList.remove("searching"); $("s-search").setAttribute("aria-pressed", "false");
     if (location.hash.slice(1) === s.pid) route(); else location.hash = s.pid;
   }

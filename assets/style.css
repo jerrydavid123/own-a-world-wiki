@@ -358,3 +358,9 @@ button { font: inherit; color: inherit; }
 .filterbox input { width: 100%; box-sizing: border-box; font: inherit; padding: 12px 14px; border-radius: 12px; border: 2px solid var(--rim); background: var(--panel); color: inherit; }
 .filterbox input:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 tr[hidden] { display: none; }
+
+/* search: a table row found by name flashes when you land on it */
+.res-row b{color:var(--text)}
+tr.flash td{animation:rowflash 2.6s ease-out 1}
+@keyframes rowflash{0%,55%{background:color-mix(in srgb,var(--gold) 32%,transparent)}100%{background:transparent}}
+@media (prefers-reduced-motion:reduce){tr.flash td{animation:none;background:color-mix(in srgb,var(--gold) 22%,transparent)}}
