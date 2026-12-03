@@ -1,7 +1,37 @@
 (function () {
   "use strict";
-  var W = window.WIKI;
   var $ = function (id) { return document.getElementById(id); };
+
+  /* language: English data in WIKI, Indonesian in WIKI_ID (pages it lacks fall back to English) */
+  var EN = window.WIKI, IDW = window.WIKI_ID;
+  var lang = store("oaw-lang");
+  if (lang !== "en" && lang !== "id") lang = /^id\b/i.test(navigator.language || "") ? "id" : "en";
+  if (lang === "id" && !IDW) lang = "en";
+  var W = EN;
+  if (lang === "id") {
+    W = { built: IDW.built || EN.built, home: IDW.home || EN.home, groups: IDW.groups || EN.groups, quick: IDW.quick || EN.quick, order: EN.order, pages: {} };
+    EN.order.forEach(function (pid) { W.pages[pid] = (IDW.pages && IDW.pages[pid]) || EN.pages[pid]; });
+  }
+  var T = {
+    en: { skip: "Skip to content", sub: "Player Wiki", pages: "Pages", home: "Home", search: "Search", onpage: "On page", quick: "Quick answers", all: "All pages", toc: "On this page", prev: "Previous", next: "Next", table: "Table, scrolls sideways", ph: "Search prices, recipes, rules", searchLabel: "Search the wiki", theme: "Switch colour theme", none1: "No page matches “", none2: "”. Try fewer words.", suffix: " | Own A World Player Wiki",
+      stamp: function (d) { return "Prices and numbers come from the game and can change with updates. Updated " + d + ". Spotted a mistake? Tell us in the game's Discord."; } },
+    id: { skip: "Lompat ke isi", sub: "Wiki Pemain", pages: "Halaman", home: "Beranda", search: "Cari", onpage: "Isi", quick: "Jawaban cepat", all: "Semua halaman", toc: "Di halaman ini", prev: "Sebelumnya", next: "Berikutnya", table: "Tabel, bisa digeser ke samping", ph: "Cari harga, resep, aturan", searchLabel: "Cari di wiki", theme: "Ganti tema warna", none1: "Tidak ada halaman yang cocok dengan “", none2: "”. Coba pakai lebih sedikit kata.", suffix: " | Wiki Pemain Own A World",
+      stamp: function (d) { return "Harga dan angka diambil dari game dan bisa berubah saat ada update. Diperbarui " + d + ". Nemu kesalahan? Kasih tahu kami di Discord game."; } }
+  }[lang];
+  document.documentElement.lang = lang;
+  Array.prototype.forEach.call(document.querySelectorAll("[data-t]"), function (el) { if (T[el.dataset.t]) el.textContent = T[el.dataset.t]; });
+  (function () {
+    var q = $("q"), b = $("lang"), th = $("theme");
+    q.placeholder = T.ph; q.setAttribute("aria-label", T.searchLabel); th.setAttribute("aria-label", T.theme);
+    if (!b) return;
+    if (!IDW) { b.hidden = true; return; }
+    var other = lang === "id" ? "en" : "id";
+    b.textContent = other.toUpperCase();
+    b.setAttribute("lang", other);
+    b.setAttribute("aria-label", other === "id" ? "Baca dalam Bahasa Indonesia" : "Read in English");
+    b.title = b.getAttribute("aria-label");
+    b.addEventListener("click", function () { store("oaw-lang", other); location.reload(); });
+  })();
   var doc = $("doc"), toc = $("toc"), sheet = $("sheet"), rail = $("rail"), scrim = $("scrim"), mast = $("mast");
   var input = $("q"), results = $("results");
   var order = W.order;
@@ -45,11 +75,11 @@
   function pageHtml(id) {
     if (id === "home") {
       var h = "<h1>" + esc(W.home.title) + "</h1><p class=\"lead\">" + esc(W.home.lead) + "</p>";
-      h += "<h2 id=\"quick-answers\">Quick answers</h2><div class=\"quick\">";
+      h += "<h2 id=\"quick-answers\">" + T.quick + "</h2><div class=\"quick\">";
       W.quick.forEach(function (q) {
         h += '<a class="btn" href="#' + q.page + '" data-page="' + q.page + '" data-anchor="' + q.anchor + '">' + esc(q.label) + "</a>";
       });
-      h += "</div><h2 id=\"all-pages\">All pages</h2><ul class=\"plist\">";
+      h += "</div><h2 id=\"all-pages\">" + T.all + "</h2><ul class=\"plist\">";
       order.forEach(function (pid) {
         var p = W.pages[pid];
         h += '<li><a href="#' + pid + '"><b>' + esc(p.title) + "</b><span>" + esc(p.summary) + "</span></a></li>";
@@ -68,7 +98,7 @@
       d.className = "tw";
       d.tabIndex = 0;
       d.setAttribute("role", "region");
-      d.setAttribute("aria-label", "Table, scrolls sideways");
+      d.setAttribute("aria-label", T.table);
       t.parentNode.insertBefore(d, t);
       d.appendChild(t);
     });
@@ -87,12 +117,12 @@
   }
 
   function stamp() {
-    return '<p class="stamp">Prices and numbers come from the game and can change with updates. Updated ' + esc(W.built) + ". Spotted a mistake? Tell us in the game's Discord.</p>";
+    return '<p class="stamp">' + esc(T.stamp(W.built)) + "</p>";
   }
   function footer(id) {
     var i = order.indexOf(id), prev = order[i - 1], next = order[i + 1], h = '<div class="foot">';
-    if (prev) h += '<a class="btn btn-quiet prev" href="#' + prev + '"><small>Previous</small>' + esc(W.pages[prev].title) + "</a>";
-    if (next) h += '<a class="btn next" href="#' + next + '"><small>Next</small>' + esc(W.pages[next].title) + "</a>";
+    if (prev) h += '<a class="btn btn-quiet prev" href="#' + prev + '"><small>' + T.prev + '</small>' + esc(W.pages[prev].title) + "</a>";
+    if (next) h += '<a class="btn next" href="#' + next + '"><small>' + T.next + '</small>' + esc(W.pages[next].title) + "</a>";
     return h + stamp() + "</div>";
   }
 
@@ -103,7 +133,7 @@
     closeLayers();
     doc.innerHTML = pageHtml(id);
     if (!reduce) { doc.classList.remove("enter"); void doc.offsetWidth; doc.classList.add("enter"); }
-    document.title = (id === "home" ? W.home.title : W.pages[id].title + " | Own A World Player Wiki");
+    document.title = (id === "home" ? W.home.title : W.pages[id].title + T.suffix);
     document.querySelectorAll("#nav a").forEach(function (a) { if (a.dataset.id === id) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
     var home = $("s-home");
     if (id === "home") home.setAttribute("aria-current", "page"); else home.removeAttribute("aria-current");
@@ -154,8 +184,8 @@
   function buildToc() {
     var hs = heads(), html = "", sh = "";
     if (hs.length > 1) {
-      html = '<p class="toc-title">On this page</p>';
-      sh = "<h2>On this page</h2>";
+      html = '<p class="toc-title">' + T.toc + '</p>';
+      sh = "<h2>" + T.toc + "</h2>";
       hs.forEach(function (h) {
         var a = '<a href="#' + h.id + '" data-jump="' + h.id + '">' + esc(h.textContent) + "</a>";
         html += a; sh += a;
@@ -323,7 +353,7 @@
         h += '<a class="res" role="option" id="r' + i + '" aria-selected="' + (i === sel) + '" href="#' + s.pid + '" data-page="' + s.pid + '" data-anchor="' + s.sid + '"><b>' + esc(s.ptitle) + (s.sid ? " › " + esc(s.stitle) : "") + "</b><span>" + snippet(s, ts) + "</span></a>";
       }
     });
-    if (!hits.length) h = '<div class="res-none">No page matches “' + esc(q) + "”. Try fewer words.</div>";
+    if (!hits.length) h = '<div class="res-none">' + T.none1 + esc(q) + T.none2 + "</div>";
     results.innerHTML = h;
     if (!resultsOpen) { results.hidden = false; if (!reduce) { results.classList.remove("enter"); void results.offsetWidth; results.classList.add("enter"); } }
     resultsOpen = true; input.setAttribute("aria-expanded", "true");

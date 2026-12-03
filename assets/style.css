@@ -154,6 +154,7 @@ button { font: inherit; color: inherit; }
 .res-none { padding: 14px 12px; color: var(--muted); }
 .icon-btn { display: grid; place-items: center; width: 46px; height: 46px; flex: none; background: var(--panel); border: 2px solid var(--rim-soft); border-bottom-width: 4px; border-radius: 12px; cursor: pointer; transition: transform 140ms var(--ease-out); }
 .icon-btn:active { transform: scale(0.96); }
+.lang-btn { font: 700 15px/1 var(--display); color: var(--text); letter-spacing: 0.02em; }
 @media (hover: hover) and (pointer: fine) { .icon-btn:hover { border-color: var(--rim); } }
 .theme-dark, .theme-light { display: none; }
 :root:not([data-theme]) .theme-light { display: block; }
